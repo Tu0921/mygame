@@ -1,0 +1,696 @@
+﻿<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>認知訓練遊戲</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0f2027">
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').then(reg => {
+            console.log('SW registered!', reg);
+          }).catch(err => console.log('SW registration failed', err));
+        });
+      }
+    </script>
+    <style>
+        :root {
+            --primary: #4FACFE;
+            --secondary: #00F2FE;
+            --bg-dark: #0f2027;
+            --bg-mid: #203a43;
+            --bg-light: #2ca1bd;
+            --glass-bg: rgba(255, 255, 255, 0.1);
+            --glass-border: rgba(255, 255, 255, 0.2);
+            --text-main: #ffffff;
+            --success: #00e676;
+            --error: #ff1744;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Noto Sans TC', sans-serif; }
+
+        body {
+            background: linear-gradient(135deg, var(--bg-dark), var(--bg-mid), var(--bg-light));
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .container {
+            background: var(--glass-bg);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 40px;
+            width: 90%;
+            max-width: 600px;
+            text-align: center;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            position: relative;
+            min-height: 440px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1 { font-size: 2.5rem; margin-bottom: 20px; font-weight: 900; text-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+        h2 { font-size: 1.8rem; margin-bottom: 15px; font-weight: 700; color: #a8e6cf; }
+        p { font-size: 1.2rem; margin-bottom: 30px; line-height: 1.6; color: #e0e0e0; }
+
+        .btn {
+            background: linear-gradient(45deg, var(--primary), var(--secondary));
+            border: none;
+            border-radius: 30px;
+            padding: 15px 40px;
+            font-size: 1.3rem;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 8px 20px rgba(0, 242, 254, 0.4);
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            margin-top: 20px;
+        }
+
+        .btn:hover {
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 0 12px 25px rgba(0, 242, 254, 0.6);
+        }
+
+        .btn:active { transform: translateY(1px); }
+
+        /* Status Bar */
+        .status-bar {
+            position: absolute;
+            top: 20px;
+            left: 0;
+            width: 100%;
+            padding: 0 30px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 1.1rem;
+            color: rgba(255, 255, 255, 0.9);
+            font-weight: bold;
+        }
+
+        /* Timer Bar */
+        .timer-container {
+            width: 100%;
+            height: 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            margin: 20px 0 40px 0;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.2);
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.2);
+        }
+        
+        .timer-bar {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #ff0844 0%, #ffb199 100%);
+            border-radius: 5px;
+        }
+
+        /* Objects View */
+        .memorize-zone {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin: 20px 0;
+        }
+        
+        .emoji-box {
+            font-size: 5rem;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 20px;
+            border-radius: 20px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 120px;
+            height: 120px;
+            user-select: none;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* Recall Views */
+        .recall-zone {
+            margin-top: 30px;
+            position: relative;
+        }
+
+        .cross-layout {
+            position: relative;
+            width: 280px;
+            height: 280px;
+            margin: 0 auto;
+        }
+
+        .grid-layout {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            width: fit-content;
+            margin: 0 auto;
+        }
+
+        .option-item {
+            font-size: 3.5rem;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            width: 90px;
+            height: 90px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            border: 3px solid transparent;
+            transition: all 0.2s ease;
+            user-select: none;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+        }
+        
+        .option-item:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: scale(1.1);
+        }
+
+        .option-item.selected {
+            border-color: var(--secondary);
+            background: rgba(0, 242, 254, 0.2);
+            transform: scale(0.95);
+        }
+
+        .cross-item { position: absolute; }
+        .cross-top { top: 0; left: 50%; transform: translateX(-50%); }
+        .cross-bottom { bottom: 0; left: 50%; transform: translateX(-50%); }
+        .cross-left { top: 50%; left: 0; transform: translateY(-50%); }
+        .cross-right { top: 50%; right: 0; transform: translateY(-50%); }
+        
+        .cross-top:hover { transform: translateX(-50%) scale(1.1); }
+        .cross-bottom:hover { transform: translateX(-50%) scale(1.1); }
+        .cross-left:hover { transform: translateY(-50%) scale(1.1); }
+        .cross-right:hover { transform: translateY(-50%) scale(1.1); }
+        
+        .cross-top.selected { transform: translateX(-50%) scale(0.95); }
+        .cross-bottom.selected { transform: translateX(-50%) scale(0.95); }
+        .cross-left.selected { transform: translateY(-50%) scale(0.95); }
+        .cross-right.selected { transform: translateY(-50%) scale(0.95); }
+
+        /* Feedback Screen */
+        .icon-large { font-size: 6rem; margin-bottom: 20px; animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .correct-text { color: var(--success); }
+        .error-text { color: var(--error); }
+        
+        .instruction { font-size: 1.15rem; color: #ffeb3b; font-weight: bold; margin-bottom: 5px; }
+        .sub-instruction { font-size: 0.95rem; color: #fff; opacity: 0.8; margin-bottom: 20px; }
+
+        /* Stats Table */
+        .stats-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+        .stats-table th, .stats-table td { padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 1.1rem; }
+        .stats-table th { text-align: left; color: #a8e6cf; }
+
+        /* Mobile Optimizations */
+        @media (max-width: 600px) {
+            .container {
+                padding: 30px 15px;
+                width: 95%;
+                min-height: 380px;
+            }
+            h1 { font-size: 1.8rem; margin-bottom: 15px; }
+            h2 { font-size: 1.4rem; margin-bottom: 10px; }
+            p { font-size: 1rem; margin-bottom: 20px; }
+            
+            .emoji-box {
+                width: 90px;
+                height: 90px;
+                font-size: 3.8rem;
+                padding: 10px;
+            }
+            
+            .cross-layout {
+                width: 240px;
+                height: 240px;
+            }
+            
+            .grid-layout {
+                gap: 10px;
+            }
+            
+            .option-item {
+                width: 75px;
+                height: 75px;
+                font-size: 3rem;
+                border-radius: 12px;
+            }
+            
+            .status-bar {
+                font-size: 0.95rem;
+                padding: 0 15px;
+                top: 15px;
+            }
+            
+            .btn {
+                padding: 12px 30px;
+                font-size: 1.1rem;
+            }
+            
+            .icon-large { font-size: 4.5rem; margin-bottom: 15px; }
+            
+            .stats-table th, .stats-table td { font-size: 0.95rem; padding: 10px 5px; }
+        }
+
+        @media (max-width: 380px) {
+            .option-item {
+                width: 62px;
+                height: 62px;
+                font-size: 2.5rem;
+            }
+            
+            .cross-layout {
+                width: 210px;
+                height: 210px;
+            }
+            
+            .emoji-box {
+                width: 75px;
+                height: 75px;
+                font-size: 3rem;
+            }
+        }
+        
+        * {
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+        @keyframes popInOut {
+            0% { transform: scale(0); opacity: 0; }
+            20% { transform: scale(1.2); opacity: 1; }
+            80% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(0); opacity: 0; }
+        }
+
+        @keyframes catchEffect {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(3); opacity: 0; }
+        }
+
+        .peripheral-zone {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            pointer-events: none;
+            overflow: hidden;
+            border-radius: 24px;
+            z-index: 10;
+        }
+
+        .peripheral-item {
+            position: absolute;
+            font-size: 3.5rem;
+            pointer-events: auto;
+            cursor: pointer;
+            user-select: none;
+            filter: drop-shadow(0 0 10px rgba(255, 235, 59, 0.8));
+            transform: scale(0);
+            animation: popInOut 1s ease-in-out forwards;
+        }
+
+        .peripheral-item.caught {
+            animation: catchEffect 0.3s ease-out forwards !important;
+        }
+
+    </style>
+</head>
+<body>
+    <div id="app"></div>
+
+    <script>
+        const EMOJIS = ['🍎', '🐶', '🚗', '🎸', '⚽', '🚀', '🍔', '⏰', '🎩', '🌈', '🍕', '🐱', '📚', '🎁', '🌻', '🚁', '🏀', '🍦', '🚲', '🎈', '🥑', '🍩', '🐼', '🎮', '💡'];
+        
+        // Game States
+        let state = 'start';
+        let currentLevel = 1;
+        let displayTime = 5; 
+        
+        // Stats
+        let totalAttempts = 0;
+        let correctAttempts = 0;
+        let levelAttempts = { 1: 0, 2: 0, 3: 0 };
+        
+        // Round data
+        let currentTargets = [];
+        let currentOptions = [];
+        let userSelection = [];
+        let isLastCorrect = false;
+        let isLevelUp = false;
+        let requiredPeripheralCatches = 0;
+        let currentPeripheralCatches = 0;
+        let spawnInterval = null;
+        let failedDueToPeripheral = false;
+
+        const app = document.getElementById('app');
+
+        function render() {
+            app.innerHTML = '';
+            const container = document.createElement('div');
+            container.className = 'container';
+            
+            switch(state) {
+                case 'start': container.innerHTML = renderStart(); break;
+                case 'memorize': container.innerHTML = renderMemorize(); break;
+                case 'recall': container.innerHTML = renderRecall(); break;
+                case 'feedback': container.innerHTML = renderFeedback(); break;
+                case 'end': container.innerHTML = renderEnd(); break;
+            }
+            
+            app.appendChild(container);
+            
+            if (state === 'memorize') {
+                runTimer();
+            }
+        }
+
+        function renderStart() {
+            return `
+                <h1>🧠 認知速度訓練</h1>
+                <p>提升你認知速度遊戲！<br>記住螢幕上出現的物件，並在下一頁找出來。</p>
+                <div style="text-align: left; margin: 0 auto 30px auto; display: inline-block; background: rgba(0,0,0,0.25); padding: 20px 30px; border-radius: 15px;">
+                    <div style="margin-bottom: 8px;">🟢 <strong>等級 1</strong>: 記住 1 個物件, 從 4 個找 1 個</div>
+                    <div style="margin-bottom: 8px;">🟡 <strong>等級 2 & 3</strong>: 記憶中央物件，同時<strong style="color: #ffca28;">點擊捕捉四周閃現星星 ⭐</strong></div>
+                    <div style="margin-top: 15px; font-size: 0.95em; color: #ffca28; padding-top: 15px; border-top: 1px solid rgba(255,255,255,0.1);">
+                        ⏳ 須依序完成 5秒→4秒→3秒→2秒→1秒 的極限挑戰！<br>
+                        ⏱️ 答錯退後一秒，通過 1秒 測驗才可晉級下一等級！
+                    </div>
+                </div>
+                <button class="btn" onclick="startGame()">開始遊戲</button>
+            `;
+        }
+
+        function renderStatusBar() {
+            return `
+                <div class="status-bar">
+                    <span>等級: ${currentLevel}/3</span>
+                    <span>記憶時間: ${displayTime}秒</span>
+                </div>
+            `;
+        }
+
+        function renderMemorize() {
+            const targetsHTML = currentTargets.map(e => `<div class="emoji-box">${e}</div>`).join('');
+            const peripheralHTML = currentLevel >= 2 ? `<div id="peripheral-zone" class="peripheral-zone"></div>` : '';
+            return `
+                ${renderStatusBar()}
+                <h2 style="margin-top: 30px;">記住這些物件！</h2>
+                <div class="timer-container"><div class="timer-bar" id="timer-bar"></div></div>
+                <div class="memorize-zone">
+                    ${targetsHTML}
+                </div>
+                ${peripheralHTML}
+            `;
+        }
+
+        function renderRecall() {
+            let layoutHTML = '';
+            const requiredSelection = currentLevel === 1 ? 1 : currentLevel === 2 ? 2 : 3;
+            const instructionHTML = `<div class="instruction">請點擊 ${requiredSelection} 個上一頁出現的物件！</div>
+                                     <div class="sub-instruction">已選擇: ${userSelection.length} / ${requiredSelection}</div>`;
+
+            if (currentLevel === 1) {
+                const pos = ['top', 'bottom', 'left', 'right'];
+                let crossItems = currentOptions.map((opt, i) => {
+                    const isSelected = userSelection.includes(i) ? 'selected' : '';
+                    return `<div class="option-item cross-item cross-${pos[i]} ${isSelected}" id="opt-${i}" onclick="selectOption(${i})">${opt}</div>`;
+                }).join('');
+                layoutHTML = `<div class="cross-layout">${crossItems}</div>`;
+            } else {
+                let gridItems = currentOptions.map((opt, i) => {
+                    const isSelected = userSelection.includes(i) ? 'selected' : '';
+                    return `<div class="option-item ${isSelected}" id="opt-${i}" onclick="selectOption(${i})">${opt}</div>`;
+                }).join('');
+                layoutHTML = `<div class="grid-layout">${gridItems}</div>`;
+            }
+
+            return `
+                ${renderStatusBar()}
+                <h2 style="margin-top: 30px;">尋找物件</h2>
+                ${instructionHTML}
+                <div class="recall-zone">
+                    ${layoutHTML}
+                </div>
+            `;
+        }
+
+        function renderFeedback() {
+            let icon = isLastCorrect ? '✅' : '❌';
+            let title = isLastCorrect ? (isLevelUp ? '等級通過！' : '正確！') : '錯誤！';
+            let colorClass = isLastCorrect ? 'correct-text' : 'error-text';
+            
+            if (!isLastCorrect && failedDueToPeripheral) {
+                icon = '⚠️';
+                title = '差一點！';
+                colorClass = 'error-text'; // Or keep it yellow #ffca28 if desired
+            }
+            
+            let timeHint = '';
+            let levelHint = '';
+            
+            if (isLastCorrect) {
+                if (isLevelUp) {
+                    timeHint = `成功突破 1 秒極限！`;
+                    levelHint = currentLevel <= 3 ? `即將進入下一等級...` : `即將進入成績結算...`;
+                } else {
+                    timeHint = `太棒了！下一回合記憶時間縮為 ${displayTime} 秒`;
+                    levelHint = `準備接受挑戰...`;
+                }
+            } else {
+                if (failedDueToPeripheral && currentLevel >= 2) {
+                    timeHint = `目標正確，但漏抓了周邊的星星！<br>時間放寬回 ${displayTime} 秒`;
+                } else {
+                    timeHint = `目標選擇錯誤！時間放寬回 ${displayTime} 秒`;
+                }
+                levelHint = `再試一次，加油！`;
+            }
+            
+            return `
+                ${renderStatusBar()}
+                <div class="icon-large">${icon}</div>
+                <h1 class="${colorClass}">${title}</h1>
+                <p style="font-size: 1.4rem;">${timeHint}</p>
+                <p style="color:#a8e6cf">${levelHint}</p>
+            `;
+        }
+
+        function renderEnd() {
+            const acc = totalAttempts > 0 ? Math.round((correctAttempts / totalAttempts) * 100) : 0;
+            return `
+                <h1>🎉 訓練完成！</h1>
+                <h2>成績結算</h2>
+                <table class="stats-table">
+                    <tr><th>最終記憶極限</th><td>${displayTime} 秒</td></tr>
+                    <tr><th>總嘗試次數</th><td>${totalAttempts} 次</td></tr>
+                    <tr><th>正確次數</th><td>${correctAttempts} 次</td></tr>
+                    <tr><th>準確率</th><td>${acc}%</td></tr>
+                </table>
+                <p style="color: rgba(255,255,255,0.7); font-size: 1rem;">各等級嘗試次數: 等級1 (${levelAttempts[1]}) | 等級2 (${levelAttempts[2]}) | 等級3 (${levelAttempts[3]})</p>
+                <button class="btn" onclick="startGame()">再次挑戰</button>
+            `;
+        }
+
+        // ====== Game Logic ======
+        
+        function startGame() {
+            currentLevel = 1;
+            displayTime = 5;
+            totalAttempts = 0;
+            correctAttempts = 0;
+            levelAttempts = { 1: 0, 2: 0, 3: 0 };
+            startRound();
+        }
+
+        function startRound() {
+            userSelection = [];
+            levelAttempts[currentLevel]++;
+            
+            // Randomize targets
+            const targetCount = currentLevel === 1 ? 1 : currentLevel === 2 ? 2 : 3;
+            let shuffledEmojis = [...EMOJIS].sort(() => 0.5 - Math.random());
+            currentTargets = shuffledEmojis.slice(0, targetCount);
+            
+            // Randomize distractors to form options
+            const optionCount = currentLevel === 1 ? 4 : 9;
+            const distractorCount = optionCount - targetCount;
+            const availableDistractors = shuffledEmojis.slice(targetCount);
+            const distractors = availableDistractors.slice(0, distractorCount);
+            
+            currentOptions = [...currentTargets, ...distractors].sort(() => 0.5 - Math.random());
+            
+            state = 'memorize';
+            render();
+        }
+
+        function spawnPeripheral() {
+            const zone = document.getElementById('peripheral-zone');
+            if (!zone || state !== 'memorize') return;
+            
+            const el = document.createElement('div');
+            el.className = 'peripheral-item';
+            el.innerText = '⭐';
+            
+            const edge = Math.floor(Math.random() * 4);
+            const offset = Math.floor(Math.random() * 80) + 10;
+            
+            if (edge === 0) { el.style.top = '2%'; el.style.left = `${offset}%`; }
+            else if (edge === 1) { el.style.bottom = '2%'; el.style.left = `${offset}%`; }
+            else if (edge === 2) { el.style.left = '2%'; el.style.top = `${offset}%`; }
+            else { el.style.right = '2%'; el.style.top = `${offset}%`; }
+            
+            el.onclick = () => catchPeripheral(el);
+            zone.appendChild(el);
+            
+            const vanishTime = displayTime <= 2 ? 600 : 900;
+            el.style.animationDuration = `${vanishTime}ms`;
+            
+            setTimeout(() => {
+                if (el.parentNode) el.parentNode.removeChild(el);
+            }, vanishTime);
+        }
+
+        function catchPeripheral(el) {
+            currentPeripheralCatches++;
+            el.onclick = null;
+            el.className = 'peripheral-item caught';
+            setTimeout(() => {
+                if (el.parentNode) el.parentNode.removeChild(el);
+            }, 300);
+        }
+
+        function runTimer() {
+            const timerBar = document.getElementById('timer-bar');
+            if(timerBar) {
+                timerBar.style.transition = 'none';
+                timerBar.style.width = '100%';
+                void timerBar.offsetWidth; 
+                timerBar.style.transition = `width ${displayTime}s linear`;
+                timerBar.style.width = '0%';
+            }
+            
+            if (currentLevel >= 2) {
+                requiredPeripheralCatches = displayTime >= 3 ? 2 : 1;
+                currentPeripheralCatches = 0;
+                const delay = displayTime <= 2 ? 300 : 900;
+                spawnInterval = setInterval(spawnPeripheral, delay);
+            }
+            
+            setTimeout(() => {
+                if (spawnInterval) clearInterval(spawnInterval);
+                if (state === 'memorize') {
+                    state = 'recall';
+                    render();
+                }
+            }, displayTime * 1000);
+        }
+
+        function selectOption(index) {
+            if (state !== 'recall') return;
+            
+            // Toggle selection logic: User can deselect
+            const selectionIndex = userSelection.indexOf(index);
+            if (selectionIndex > -1) {
+                userSelection.splice(selectionIndex, 1);
+            } else {
+                const targetCount = currentLevel === 1 ? 1 : currentLevel === 2 ? 2 : 3;
+                if (userSelection.length < targetCount) {
+                    userSelection.push(index);
+                }
+            }
+            
+            render(); // Re-render to update selected visuals
+            
+            const targetCount = currentLevel === 1 ? 1 : currentLevel === 2 ? 2 : 3;
+            if (userSelection.length === targetCount) {
+                // slight delay for UX
+                setTimeout(evaluate, 300);
+            }
+        }
+
+        function evaluate() {
+            totalAttempts++;
+            const selectedEmojis = userSelection.map(i => currentOptions[i]);
+            
+            // Validation
+            const correctCentral = selectedEmojis.every(e => currentTargets.includes(e));
+            const passedPeripheral = currentLevel === 1 || (currentPeripheralCatches >= requiredPeripheralCatches);
+            
+            const correct = correctCentral && passedPeripheral;
+            isLastCorrect = correct;
+            isLevelUp = false;
+            failedDueToPeripheral = correctCentral && !passedPeripheral;
+            
+            if (correct) {
+                correctAttempts++;
+                if (displayTime <= 1) {
+                    isLevelUp = true;
+                } else {
+                    displayTime -= 1;
+                }
+            } else {
+                displayTime = Math.min(5, displayTime + 1);
+            }
+            
+            state = 'feedback';
+            render();
+            
+            setTimeout(() => {
+                if (isLevelUp) {
+                    if (currentLevel === 3) {
+                        state = 'end';
+                    } else {
+                        currentLevel++;
+                        displayTime = 5;
+                        startRound();
+                        return;
+                    }
+                } else {
+                    // Try current level again
+                    startRound();
+                    return;
+                }
+                render();
+            }, 2300);
+        }
+
+        // Initialize the app
+        render();
+    </script>
+</body>
+</html>
